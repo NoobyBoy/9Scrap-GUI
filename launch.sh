@@ -40,11 +40,17 @@ elif ! supported "$PYTHON"; then
     exit 1
 fi
 
+echo "Using $("$PYTHON" --version) from $VENV"
+
 # Install only the first time, or when requirement.txt has changed
 if ! cmp -s requirement.txt "$STAMP"; then
     echo "Installing the dependencies..."
     "$PYTHON" -m pip install --prefer-binary -r requirement.txt
     cp requirement.txt "$STAMP"
+    echo "Dependencies installed."
+else
+    echo "Dependencies already installed."
 fi
 
+echo "Starting 9Scrap-GUI (press Ctrl+C to stop)..."
 exec "$PYTHON" main.py "$@"

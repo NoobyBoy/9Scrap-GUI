@@ -4,7 +4,6 @@ By hand:       python Database/download.py
 Automatically: main.py calls ensure_db() at startup
 """
 import os
-import shutil
 import sqlite3
 import sys
 import time
@@ -28,6 +27,19 @@ def _check(path):
         raise ValueError(f"downloaded database is damaged: {result}")
 
 
+def _copy(response, file, size):
+    """Save the response to the file, printing the progress every 10%."""
+    done = 0
+    next_percent = 10
+    while chunk := response.read(1024 * 1024):
+        file.write(chunk)
+        done += len(chunk)
+        percent = done * 100 // size
+        if percent >= next_percent:
+            print(f"  {percent}% ({done / 1e6:.0f} / {size / 1e6:.0f} MB)", flush=True)
+            next_percent = percent // 10 * 10 + 10
+
+
 def download_db():
     """Get the latest DB. Return False if the local one is already up to date."""
     temp_path = f"{DB_PATH}.{os.getpid()}.part"
@@ -40,10 +52,11 @@ def download_db():
             size = int(response.headers["Content-Length"])
             print(f"Downloading the database ({size / 1e6:.0f} MB)...", flush=True)
             with open(temp_path, "wb") as file:
-                shutil.copyfileobj(response, file, 1024 * 1024)
+                _copy(response, file, size)
 
         if os.path.getsize(temp_path) != size:
             raise ValueError("the download is incomplete")
+        print("Checking the downloaded database...", flush=True)
         _check(temp_path)
 
         # the file date is the release date, so the next check can compare them
@@ -59,9 +72,12 @@ def ensure_db():
     """Download the DB if it is missing or old. Keep the old one if that fails."""
     exists = os.path.exists(DB_PATH)
     if exists and time.time() - os.path.getmtime(DB_PATH) < MAX_AGE:
+        print("Database: using the local copy (less than a day old).", flush=True)
         return
+    print("Database: looking for the latest version...", flush=True)
     try:
-        download_db()
+        updated = download_db()
+        print("Database updated." if updated else "Database already up to date.", flush=True)
     except Exception as error:
         if not exists:
             sys.exit(f"Could not download the database: {error}")

@@ -1,5 +1,8 @@
 
 
+import errno
+import sys
+
 from taipy.gui import Gui
 
 from Database.download import ensure_db
@@ -31,6 +34,7 @@ period = 30
 endDate = datetime.today() - timedelta(days=1)
 startDate = endDate - timedelta(days=period)
 totalPost = getPostNumber(startDate, endDate)
+print(f"Loaded {totalPost} posts from {startDate:%Y-%m-%d} to {endDate:%Y-%m-%d}.", flush=True)
 page_name = "home"
 
 maxDate = datetime.today() - timedelta(days=1)
@@ -64,5 +68,15 @@ def on_navigate(state, page_name):
     
     return page_name
 
+print("Starting the web server, the application will open in your browser...", flush=True)
 gui = Gui(pages=pages)
-gui.run(title="9Scrap Data visualiser", favicon="./media/icon.png")
+try:
+    gui.run(title="9Scrap Data visualiser", favicon="./media/icon.png")
+except OSError as error:
+    if error.errno != errno.EADDRINUSE:
+        raise
+    sys.exit(
+        f"\nCould not start: {error.strerror}\n"
+        "9Scrap-GUI is probably already running. Use the copy that is open in your browser,\n"
+        "stop it with Ctrl+C in its terminal, or start on another port: ./launch.sh --port 5001"
+    )

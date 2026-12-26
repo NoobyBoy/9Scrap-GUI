@@ -94,13 +94,13 @@ def getAllUsedTags(start, end, minpost=10):
 
 def getTagEvolutionInTime(tag, start, end):
     date_start = date(start.year, start.month, start.day)
-    date_end = date(end.year, end.month, end.day + 1)
+    date_end = date(end.year, end.month, end.day) + timedelta(days=1)
 
     total_days_inclusive = (date_end - date_start).days
 
     # choisir un nombre de buckets entre 15 et 30
     # ici on vise ~20 mais on ajuste si trop petit ou trop grand
-    bucket_size = round(total_days_inclusive / 20)
+    bucket_size = max(1, round(total_days_inclusive / 20))
     nb_buckets = round(total_days_inclusive / bucket_size)
 
     # taille d'un bucket (même pour tous)
