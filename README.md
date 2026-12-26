@@ -77,14 +77,43 @@ Use these steps on Windows, or if you prefer not to use the script. Run them fro
 
 ### Database
 
-The database (190 MB to download, about 300 MB on disk once indexed) is not stored in the repository. It is downloaded automatically the first time you start the application, then updated at startup when your copy is more than a day old. If you are offline, the application uses the copy you already have.
+The database (190 MB to download, about 300 MB on disk once indexed) is not stored in the repository. It is downloaded automatically the first time you start the application, then updated at startup when your copy is more than a day old. If you are offline, the application uses the copy you already have. After each download, the application indexes the database, which takes a few seconds.
 
 To get the latest version by hand, close the application, activate the virtual environment and run:
 ```bash
 python Database/download.py
 ```
 
-### Using the Application
+## Usage
 
-The application will open in your default web browser at `http://127.0.0.1:5000` (the exact address is displayed in the terminal). Press `Ctrl+C` in the terminal to stop it.
+Start the application with `./launch.sh`, or `python main.py` after a manual installation. It opens in your default web browser at `http://127.0.0.1:5000` (the exact address is displayed in the terminal). Press `Ctrl+C` in the terminal to stop it.
 
+| Option | Effect |
+|---|---|
+| `--port 8080` | Use another port, for example when 5000 is already taken |
+| `--no-run-browser` | Do not open the browser automatically |
+
+### Choosing the Period
+
+The **Start date** and **End date** fields apply to the Posts page, the Tags page and the "Most Post" view of the Users page. By default, they cover the 30 days up to yesterday. The orange banner shows the number of posts in the selected period.
+
+- Dates go from April 1, 2025 to yesterday.
+- Pick dates with the calendar icon. Typing a year by hand is slow, because the statistics are calculated again after each digit.
+- Open the view you want before changing the dates. If "Evolution" or "Trends" still shows the previous period, go to another page and come back.
+
+Long periods take a second or two to calculate the first time. After that, the results are kept in memory until you stop the application.
+
+### Posts
+
+The number of images, animated posts and articles, with a pie chart of their share.
+
+### Tags
+
+- **Most popular**: the most used tags. The slider selects the ranks to display (0 to 20 is the top 20), and the list on the right hides tags from the chart.
+- **Evolution**: the number of posts over time for one tag.
+- **Trends**: the tags that grew or dropped the most between the first and the second half of the period. *Slope* is the difference in number of posts, and *Percentage* is the relative change. The switch above the tables is on to rank by slope, and off to rank by percentage.
+
+### Users
+
+- **Most Post**: the users who posted the most, with the same slider and hide list as the tags.
+- **Bot Score**: the activity of one user over the whole database, to help spot automated accounts. It shows the number of posts, the most used tags and categories, the longest streak of days with posts and the highest number of posts in one day. Scroll the list to choose a user. It contains every user with at least 5 posts.
