@@ -48,6 +48,15 @@ A GUI application to display data scraped from 9gag. This project provides a use
    pip install -r requirement.txt
    ```
 
+### Database
+
+The database (about 190 MB) is not stored in the repository. It is downloaded automatically the first time you start the application, then updated at startup when your copy is more than a day old. If you are offline, the application uses the copy you already have.
+
+To get the latest version by hand, close the application and run:
+```bash
+python Database/download.py
+```
+
 
 ### Running the Application
 

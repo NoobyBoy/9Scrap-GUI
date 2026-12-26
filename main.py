@@ -2,6 +2,11 @@
 
 from taipy.gui import Gui
 
+from Database.download import ensure_db
+
+# must run before dataRequest, which opens the DB
+ensure_db()
+
 from Database.dataRequest import *
 
 from Pages.root import root_page, updateState
