@@ -1,7 +1,7 @@
 import pandas as pd
 from Database.dataRequest import *
 import taipy.gui.builder as tgb
-from datetime import datetime, timedelta
+from .period import defaultStart, defaultEnd, defaultPeriod
 
 
 partSelection = "Most popular"
@@ -11,9 +11,9 @@ boolTrends = False
 
 totalPost = 0
 
-period = 30
-endDateTags = datetime.today() - timedelta(days=1)
-startDateTags = endDateTags - timedelta(days=period)
+period = defaultPeriod
+endDateTags = defaultEnd
+startDateTags = defaultStart
 
 
 sliderValues = [0, 20]

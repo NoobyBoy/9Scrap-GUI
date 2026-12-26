@@ -1,20 +1,20 @@
 import pandas as pd
 from Database.dataRequest import *
 import taipy.gui.builder as tgb
-from datetime import datetime, timedelta
+from .period import defaultStart, defaultEnd, defaultPeriod
 
 partSelectionUsers = "Most Post"
 boolMPU = True
 boolBS = False
 
-period = 30
-endDateUsers = datetime.today() - timedelta(days=1)
-startDateUsers = endDateUsers - timedelta(days=period)
+period = defaultPeriod
+endDateUsers = defaultEnd
+startDateUsers = defaultStart
 
 sliderValuesUser = [0, 20]
 mostPostRes = getMostPostUser(sliderValuesUser[0], sliderValuesUser[1], startDateUsers, endDateUsers)
-data_mostPost = pd.DataFrame([ [u.name, c] for u, c in mostPostRes], columns=["Username","Post Number"])
-userList = [u.name for u, c in mostPostRes]
+data_mostPost = pd.DataFrame(mostPostRes, columns=["Username","Post Number"])
+userList = [name for name, c in mostPostRes]
 userHidden = []
 
 
@@ -33,8 +33,8 @@ categories = [tc['category'] for tc in userInfo['top_categories']]
 
 def recalculateStateMostPost(state):
     mostPostRes = getMostPostUser(state.sliderValuesUser[0], state.sliderValuesUser[1], state.startDate, state.endDate)
-    state.data_mostPost = pd.DataFrame([ [u.name, c] for u, c in mostPostRes if u.name not in state.userHidden], columns=["Username","Post Number"])
-    state.userList = [u.name for u, c in mostPostRes]
+    state.data_mostPost = pd.DataFrame([ [name, c] for name, c in mostPostRes if name not in state.userHidden], columns=["Username","Post Number"])
+    state.userList = [name for name, c in mostPostRes]
 
 def recalculateBotScore(state):
     userInfo = getUserBotScore(state.userSelected)

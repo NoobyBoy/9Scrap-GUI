@@ -15,6 +15,13 @@ DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "9Scrap.db")
 MAX_AGE = 24 * 60 * 60  # at startup, only look for a new DB after a day
 TIMEOUT = 15
 
+# without them, most queries of dataRequest.py read whole tables
+INDEXES = {
+    "ix_post_timestamp": "post (timestamp, type, user_id, id)",
+    "ix_post_user": "post (user_id, timestamp)",
+    "ix_post_tag_tag": "post_tag (tag_id, post_id)",
+}
+
 
 def _check(path):
     connection = sqlite3.connect(path)
@@ -25,6 +32,33 @@ def _check(path):
         connection.close()
     if result != "ok":
         raise ValueError(f"downloaded database is damaged: {result}")
+
+
+def _add_indexes(path):
+    """Create the missing indexes. Keep the file date, download_db() needs it."""
+    connection = sqlite3.connect(path)
+    try:
+        existing = {name for (name,) in connection.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
+        missing = [name for name in INDEXES if name not in existing]
+        if not missing:
+            return
+        print("Indexing the database (only once per version)...", flush=True)
+        modified = os.path.getmtime(path)
+        with connection:
+            connection.execute("BEGIN")
+            for name in missing:
+                connection.execute(f"CREATE INDEX {name} ON {INDEXES[name]}")
+    finally:
+        connection.close()
+    os.utime(path, (modified, modified))
+
+
+def _try_add_indexes(path):
+    """The application also works without the indexes, only slower."""
+    try:
+        _add_indexes(path)
+    except (sqlite3.Error, OSError) as error:
+        print(f"Could not index the database, the application will be slower: {error}", flush=True)
 
 
 def _copy(response, file, size):
@@ -58,6 +92,7 @@ def download_db():
             raise ValueError("the download is incomplete")
         print("Checking the downloaded database...", flush=True)
         _check(temp_path)
+        _try_add_indexes(temp_path)
 
         # the file date is the release date, so the next check can compare them
         os.utime(temp_path, (published, published))
@@ -69,6 +104,12 @@ def download_db():
 
 
 def ensure_db():
+    """Make sure there is a recent DB, with its indexes."""
+    _update_db()
+    _try_add_indexes(DB_PATH)
+
+
+def _update_db():
     """Download the DB if it is missing or old. Keep the old one if that fails."""
     exists = os.path.exists(DB_PATH)
     if exists and time.time() - os.path.getmtime(DB_PATH) < MAX_AGE:

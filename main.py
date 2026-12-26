@@ -12,6 +12,7 @@ ensure_db()
 
 from Database.dataRequest import *
 
+from Pages.period import defaultStart, defaultEnd, defaultPeriod
 from Pages.root import root_page, updateState
 from Pages.posts import post_page
 from Pages.tags import tags_page
@@ -30,9 +31,9 @@ pages = {
 
 pageTitle = ""
 totalPost = 0
-period = 30
-endDate = datetime.today() - timedelta(days=1)
-startDate = endDate - timedelta(days=period)
+period = defaultPeriod
+endDate = defaultEnd
+startDate = defaultStart
 totalPost = getPostNumber(startDate, endDate)
 print(f"Loaded {totalPost} posts from {startDate:%Y-%m-%d} to {endDate:%Y-%m-%d}.", flush=True)
 page_name = "home"
