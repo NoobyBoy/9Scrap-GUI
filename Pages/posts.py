@@ -2,7 +2,7 @@ import pandas as pd
 from taipy.gui import Markdown
 from Database.dataRequest import *
 import taipy.gui.builder as tgb
-from datetime import datetime, timedelta
+from .period import defaultStart, defaultEnd, defaultPeriod
 
 layout = {
     # Hide the legend
@@ -10,9 +10,9 @@ layout = {
 }
 
 
-period = 30
-endDatePost = datetime.today() - timedelta(days=1)
-startDatePost = endDatePost - timedelta(days=period)
+period = defaultPeriod
+endDatePost = defaultEnd
+startDatePost = defaultStart
 
 res = getFormatTypeUsage(startDatePost, endDatePost)
 data_PostTypes = pd.DataFrame({

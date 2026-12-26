@@ -77,7 +77,7 @@ Use these steps on Windows, or if you prefer not to use the script. Run them fro
 
 ### Database
 
-The database (about 190 MB) is not stored in the repository. It is downloaded automatically the first time you start the application, then updated at startup when your copy is more than a day old. If you are offline, the application uses the copy you already have.
+The database (190 MB to download, about 300 MB on disk once indexed) is not stored in the repository. It is downloaded automatically the first time you start the application, then updated at startup when your copy is more than a day old. If you are offline, the application uses the copy you already have.
 
 To get the latest version by hand, close the application, activate the virtual environment and run:
 ```bash
