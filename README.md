@@ -32,38 +32,59 @@ A GUI application to display data scraped from 9gag. This project provides a use
 
 ### Prerequisites
 
-- Python 3.7 or higher
-- pip (Python package manager)
+- Python 3.9 to 3.12 (Taipy does not support newer versions yet)
 
-### Installation
+If your system has a newer Python, install Python 3.12 next to it, or install [uv](https://docs.astral.sh/uv/) and the launch script will use it to get Python 3.12.
 
-1. Clone the repository:
+### Quick Start (Linux and macOS)
+
+```bash
+git clone https://github.com/NoobyBoy/9Scrap-GUI.git
+cd 9Scrap-GUI
+./launch.sh
+```
+
+The first launch creates a virtual environment in `.venv`, installs the dependencies and downloads the database. Later launches start the application directly. Use the same command every time.
+
+Options are passed to the application, for example to use another port:
+```bash
+./launch.sh --port 8080
+```
+
+### Manual Installation
+
+Use these steps on Windows, or if you prefer not to use the script. Run them from the `9Scrap-GUI` folder.
+
+1. Create a virtual environment with Python 3.12:
    ```bash
-   git clone https://github.com/NoobyBoy/9Scrap-GUI.git
-   cd 9Scrap-GUI
+   python3.12 -m venv .venv    # Windows: py -3.12 -m venv .venv
    ```
 
-2. Install the required dependencies:
+2. Activate it (needed in each new terminal):
    ```bash
-   pip install -r requirement.txt
+   source .venv/bin/activate   # Windows: .venv\Scripts\activate
+   ```
+
+3. Install the dependencies:
+   ```bash
+   pip install --prefer-binary -r requirement.txt
+   ```
+
+4. Start the application:
+   ```bash
+   python main.py
    ```
 
 ### Database
 
 The database (about 190 MB) is not stored in the repository. It is downloaded automatically the first time you start the application, then updated at startup when your copy is more than a day old. If you are offline, the application uses the copy you already have.
 
-To get the latest version by hand, close the application and run:
+To get the latest version by hand, close the application, activate the virtual environment and run:
 ```bash
 python Database/download.py
 ```
 
+### Using the Application
 
-### Running the Application
-
-Start the GUI application by running:
-```bash
-python main.py
-```
-
-The application will open in your default web browser at `http://localhost:xxxx` (the exact port will be displayed in the terminal).
+The application will open in your default web browser at `http://127.0.0.1:5000` (the exact address is displayed in the terminal). Press `Ctrl+C` in the terminal to stop it.
 
