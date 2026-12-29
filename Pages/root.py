@@ -5,6 +5,7 @@ from Database.dataRequest import *
 from .users import recalculateStateMostPost, recalculateBotScore
 from .tags import recalculateState, recalculateStateEvol, recalculateStateTrend
 from .posts import recalculateStatePosts
+from .period import periodDays
 
 
 def updateState(state):
@@ -38,7 +39,7 @@ def onStartDateChange(state, var_name, value):
     if state.startDate > state.endDate :
         state.startDate = state.endDate - timedelta(days=1)
 
-    state.period = (state.endDate - state.startDate).days
+    state.period = periodDays(state.startDate, state.endDate)
     state.totalPost = getPostNumber(state.startDate, state.endDate)
 
     updateState(state)
@@ -51,7 +52,7 @@ def onEndDateChange(state, var_name, value):
     if state.startDate > state.endDate :
         state.startDate = state.endDate - timedelta(days=1)
 
-    state.period = (state.endDate - state.startDate).days
+    state.period = periodDays(state.startDate, state.endDate)
     state.totalPost = getPostNumber(state.startDate, state.endDate)
 
     updateState(state)

@@ -1,7 +1,8 @@
 from datetime import date, datetime, timedelta
 from functools import lru_cache
+import math
 
-from sqlalchemy import create_engine, func, desc, cast
+from sqlalchemy import create_engine, func, desc
 from sqlalchemy.orm import sessionmaker
 from .models import *
 
@@ -11,20 +12,37 @@ Base.metadata.create_all(engine)
 Session = sessionmaker(bind=engine)
 session = Session()
 
+def _inPeriod(start, end):
+    """Conditions to keep the posts of the period. The first and last days are entirely included."""
+    first = datetime(start.year, start.month, start.day)
+    after = datetime(end.year, end.month, end.day) + timedelta(days=1)
+    return Post.timestamp >= first, Post.timestamp < after
+
+
+# posts without tags are stored with an empty one
+_realTag = post_tag_association.c.tag_id != ""
+
+# posts a tag needs, before and during the period together, to be ranked by slope or percentage
+MIN_TREND_POSTS = 40
+
+# with a smaller score, the change is too likely to be chance
+MIN_TREND_SCORE = 3
+
+
 # The DB is only replaced at startup, before this module is loaded, so the cached
 # results stay valid until the application stops. Do not modify a returned object:
 # the next call gets the same one.
 
 @lru_cache(maxsize=32)
 def getPostNumber(start, end):
-    return session.query(Post).filter(Post.timestamp >= start).filter(Post.timestamp <= end).count()
+    return session.query(Post).filter(*_inPeriod(start, end)).count()
 
 @lru_cache(maxsize=32)
 def getFormatTypeUsage(start, end):
 
     counts = dict(
         session.query(Post.type, func.count())
-        .filter(Post.timestamp >= start, Post.timestamp <= end)
+        .filter(*_inPeriod(start, end))
         .group_by(Post.type)
         .all()
     )
@@ -48,7 +66,7 @@ def _tagCounts(start, end):
     return (
         session.query(post_tag_association.c.tag_id, count)
         .join(Post, Post.id == post_tag_association.c.post_id)
-        .filter(Post.timestamp >= start, Post.timestamp <= end)
+        .filter(*_inPeriod(start, end), _realTag)
         .group_by(post_tag_association.c.tag_id)
         .order_by(desc(count), post_tag_association.c.tag_id)
         .all()
@@ -66,7 +84,7 @@ def getMostPostUser(minUser, maxUser, start, end):
     # count first, to only read the names of the users we return
     top = (
         session.query(Post.user_id, func.count().label("post_count"))
-        .filter(Post.timestamp >= start, Post.timestamp <= end, Post.user_id.isnot(None))
+        .filter(*_inPeriod(start, end), Post.user_id.isnot(None))
         .group_by(Post.user_id)
         .order_by(desc("post_count"), Post.user_id)
         .offset(minUser)
@@ -113,7 +131,7 @@ def getTagEvolutionInTime(tag, start, end):
         .filter(
             post_tag_association.c.tag_id == tag,
             Post.timestamp >= date_start,
-            Post.timestamp <= date_end
+            Post.timestamp < date_end
         )
         .group_by(bin_expr)
         .order_by(bin_expr)
@@ -141,68 +159,116 @@ def getTagEvolutionInTime(tag, start, end):
     return points
 
 
+@lru_cache(maxsize=1)
+def getFirstDay():
+    """Date of the oldest post. The posts without a date are stored in 1970."""
+    return session.query(func.min(Post.timestamp)).filter(Post.timestamp >= datetime(2000, 1, 1)).scalar()
+
+
+def getPreviousPeriod(start, end):
+    """First and last days of the period of the same length just before, or None without enough data."""
+    first = datetime(start.year, start.month, start.day)
+    days = (datetime(end.year, end.month, end.day) - first).days + 1
+    previous_start = first - timedelta(days=days)
+    if previous_start.date() < getFirstDay().date():
+        return None
+    return previous_start, first - timedelta(days=1)
+
+
+def _activeUsers(start, end):
+    return session.query(func.count(Post.user_id.distinct())).filter(*_inPeriod(start, end)).scalar()
+
+
+def _trendScore(before, during, active_before, active_during):
+    """How unusual the change in the share of users is: a log odds ratio divided by its standard error."""
+    change = (
+        math.log((during + 0.5) / (active_during - during + 0.5))
+        - math.log((before + 0.5) / (active_before - before + 0.5))
+    )
+    return change / math.sqrt(1 / (during + 0.5) + 1 / (before + 0.5))
+
+
 @lru_cache(maxsize=4)
 def _tagTrends(start, end):
-    """Compare the first and the second half of the period, for each tag."""
-    total_days = (end - start).days + 1
-    half_days = total_days / 2
+    """Compare the period to the one just before, for each tag. None without enough data."""
+    previous = getPreviousPeriod(start, end)
+    if previous is None:
+        return None
 
-    half_expr = cast(
-        (func.julianday(Post.timestamp) - func.julianday(start)) / half_days,
-        Integer
-    ).label("half")
+    during = (Post.timestamp >= datetime(start.year, start.month, start.day)).label("during")
     tag_id = post_tag_association.c.tag_id
 
     rows = (
-        session.query(tag_id, half_expr, func.count())
+        session.query(tag_id, during, func.count(), func.count(Post.user_id.distinct()))
         .join(Post, Post.id == post_tag_association.c.post_id)
-        .filter(Post.timestamp >= start, Post.timestamp <= end)
-        .group_by(tag_id, half_expr)
-        .order_by(tag_id, half_expr)
-        .having(func.count() >= 20)
+        .filter(*_inPeriod(previous[0], end), _realTag)
+        .group_by(tag_id, during)
         .all()
     )
 
-    tag_halves = {}
-    for tag, half, count in rows:
-        tag_halves.setdefault(tag, {})[half] = count
+    # for each tag, [before, during]
+    posts = {}
+    users = {}
+    for tag, is_during, post_count, user_count in rows:
+        posts.setdefault(tag, [0, 0])[int(is_during)] = post_count
+        users.setdefault(tag, [0, 0])[int(is_during)] = user_count
+
+    active_before = _activeUsers(*previous)
+    active_during = _activeUsers(start, end)
 
     results = []
-    for tag, counts in tag_halves.items():
-        first_val = counts.get(0, 0)
-        last_val = counts.get(1, 0)
-
-        if first_val == 0 and last_val == 0:
+    for tag, (posts_before, posts_during) in posts.items():
+        # too rare for every ranking, and most of the tags
+        if posts_before + posts_during < 10:
             continue
 
         # Variation en pourcentage
-        if first_val == 0:
+        if posts_before == 0:
             pct_change = 100.0
         else:
-            pct_change = ((last_val - first_val) / first_val) * 100
+            pct_change = ((posts_during - posts_before) / posts_before) * 100
 
+        users_before, users_during = users[tag]
         results.append({
             "tag": tag,
-            "slope": last_val - first_val,
+            "posts_before": posts_before,
+            "posts_during": posts_during,
+            "users_before": users_before,
+            "users_during": users_during,
+            "slope": posts_during - posts_before,
             "pct_change": pct_change,
-            "total": first_val + last_val,
-            "first_bucket": first_val,
-            "last_bucket": last_val
+            "score": _trendScore(users_before, users_during, active_before, active_during),
         })
 
     return results
 
 
-def getTagsTrend(start, end, top_n=10, sortby="slope"):
+def getTagsTrend(start, end, top_n=10, sortby="score"):
+    """The tags that grew and dropped the most, by "score", "slope" or "pct_change".
+
+    None without enough data before the period.
+    """
     results = _tagTrends(start, end)
+    if results is None:
+        return None
 
-    # Top croissance
-    top_up = sorted(results, key=lambda x: x[sortby], reverse=True)[:top_n]
+    if sortby == "score":
+        # the share of users can drop while their number grows: the tag is not dropping then
+        up = [r for r in results if r["score"] >= MIN_TREND_SCORE and r["users_during"] > r["users_before"]]
+        down = [r for r in results if r["score"] <= -MIN_TREND_SCORE and r["users_during"] < r["users_before"]]
+    else:
+        common = [r for r in results if r["posts_before"] + r["posts_during"] >= MIN_TREND_POSTS]
+        up = [r for r in common if r["slope"] > 0]
+        down = [r for r in common if r["slope"] < 0]
 
-    # Top baisse
-    top_down = sorted(results, key=lambda x: x[sortby])[:top_n]
+    # the slope decides between equal percentages
+    def rank(r):
+        return r[sortby], r["slope"]
 
-    return {"up": top_up, "down": top_down}
+    return {
+        "up": sorted(up, key=rank, reverse=True)[:top_n],
+        "down": sorted(down, key=rank)[:top_n],
+    }
 
 
 @lru_cache(maxsize=1)
@@ -241,7 +307,7 @@ def getUserBotScore(username):
     top_tags = (
         session.query(post_tag_association.c.tag_id, func.count().label("count"))
         .join(Post, Post.id == post_tag_association.c.post_id)
-        .filter(Post.user_id == user.id)
+        .filter(Post.user_id == user.id, _realTag)
         .group_by(post_tag_association.c.tag_id)
         .order_by(desc("count"), post_tag_association.c.tag_id)
         .limit(10)

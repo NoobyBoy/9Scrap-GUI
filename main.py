@@ -62,7 +62,8 @@ def on_navigate(state, page_name):
 
 
     if page_name == "Users":
-        state.renderDate = True
+        # Bot Score covers the whole database, so the dates are useless there
+        state.renderDate = state["Users"].partSelectionUsers != "Bot Score"
         state.pageTitle = "## Users Statistics"
 
     updateState(state)
