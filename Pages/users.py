@@ -67,6 +67,8 @@ def onPartSelectionChange(state, var_name, value):
     state.boolMPU = False
     state.boolBS = False
     if value == "Most Post" :
+        # the dates may have changed since this view was last open
+        recalculateStateMostPost(state)
         state.boolMPU = True
         state.renderDate = True
     if value == "Bot Score" :

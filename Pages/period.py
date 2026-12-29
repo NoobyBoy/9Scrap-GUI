@@ -7,4 +7,9 @@ from datetime import datetime, timedelta
 
 defaultPeriod = 30
 defaultEnd = datetime.today() - timedelta(days=1)
-defaultStart = defaultEnd - timedelta(days=defaultPeriod)
+defaultStart = defaultEnd - timedelta(days=defaultPeriod - 1)
+
+
+def periodDays(start, end):
+    """Number of days in the period, with the first and last days included."""
+    return (end.date() - start.date()).days + 1

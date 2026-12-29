@@ -97,9 +97,8 @@ Start the application with `./launch.sh`, or `python main.py` after a manual ins
 
 The **Start date** and **End date** fields apply to the Posts page, the Tags page and the "Most Post" view of the Users page. By default, they cover the 30 days up to yesterday. The orange banner shows the number of posts in the selected period.
 
-- Dates go from April 1, 2025 to yesterday.
+- Dates go from April 1, 2025 to yesterday. The first and last days are entirely included.
 - Pick dates with the calendar icon. Typing a year by hand is slow, because the statistics are calculated again after each digit.
-- Open the view you want before changing the dates. If "Evolution" or "Trends" still shows the previous period, go to another page and come back.
 
 Long periods take a second or two to calculate the first time. After that, the results are kept in memory until you stop the application.
 
@@ -109,9 +108,14 @@ The number of images, animated posts and articles, with a pie chart of their sha
 
 ### Tags
 
-- **Most popular**: the most used tags. The slider selects the ranks to display (0 to 20 is the top 20), and the list on the right hides tags from the chart.
+- **Most popular**: the most used tags. Posts without tags are not counted. The slider selects the ranks to display (0 to 20 is the top 20), and the list on the right hides tags from the chart.
 - **Evolution**: the number of posts over time for one tag.
-- **Trends**: the tags that grew or dropped the most between the first and the second half of the period. *Slope* is the difference in number of posts, and *Percentage* is the relative change. The switch above the tables is on to rank by slope, and off to rank by percentage.
+- **Trends**: the tags that grew or dropped the most, compared to the period of the same length just before. The buttons above the tables choose the ranking:
+  - *User score*: how unusual the change in the number of users is. A person who posts the same tag many times counts only once. It is the best choice to find what became popular.
+  - *Slope*: the difference in number of posts. It favors the tags that are already big.
+  - *Percentage*: the relative change in number of posts. It favors the small tags. A tag that did not exist before shows 100%.
+
+  Slope and Percentage only rank the tags with at least 40 posts in both periods together. The database starts on April 11, 2025, so there is no trend if the period before starts earlier.
 
 ### Users
 
